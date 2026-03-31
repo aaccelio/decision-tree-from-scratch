@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+from collections import deque
 
 class Leaf:
     """
@@ -16,17 +17,24 @@ class Leaf:
     def __init__(self, column, index:int, split_value, df, dep_var) -> None:
         self.column, self.index, self.split_value, self.df, self.dep_var = column, index,split_value,df, dep_var
         self.pred =  df[self.dep_var].astype('float').mean()
+
+    def __getitem__(self, key):
+        return self[key]
     
+    def __str__(self) -> str:
+        return str(f'leaf index {self.index} : column {self.column} with split value {self.split_value}')
 
 class Tree:
     def __init__(self, df:pd.DataFrame, cats:list, conts:list, dep_var, n_epochs = 5, n_min_par_leaf = 20):
         self.df, self.cats, self.conts,self.n_epochs, self.n_min_par_leaf, self.dep_var = df, cats, conts, n_epochs, n_min_par_leaf, dep_var
         self.leaves = {}
+        self.keep_splitting = True
+        self.index=0
 
     def gini_impurity(self, df:pd.DataFrame):
         """
-        Choix d'architecture: gini impurity = 1 si une seule classe représentée dans le df d'entrée"""
-        nb_classes = df[self.dep_var].cat.categories.value_counts()
+        Choix d'architecture: gini impurity = 0 si une seule classe représentée dans le df d'entrée"""
+        nb_classes = df[self.dep_var].unique()
         if len(df)>0 :
             gini_sub =[]
             for i in nb_classes:
@@ -60,6 +68,9 @@ class Tree:
         pondered_sum = (len_g/len_global) * impurity_g + (len_d/len_global) * impurity_d
         return self.gini_impurity(df_ens) - pondered_sum
     
+    def update_keep_splitting(*args):
+        return True if args.count(True) else False
+
     def fit(self):
         '''
         0. Création d'une leaf "mère" dont l'order est de 0, et le split criteria est vide
@@ -72,24 +83,31 @@ class Tree:
             1.e print(father leaf : {infos de mon dict sur le leaf père}  \n left leaf : {infos de mon dict sur le leaf fils g} \n right leaf : {infos de mon dict sur le leaf fils d} )
         2. print(final tree : {tout mon dict})
         '''
-        counter = 0
         self.leaves=[]
-        leaves_local=[]
-        leaves_local.append(Leaf(self.df, 0, self.cats, self.conts, dep_var=self.dep_var))
-        while(len(leaves_local)>0):
-            print(f'fit step {counter}')
-            counter+=1
+        leaves_local= deque()
+        c, split_value, coef_gini, ens_g, ens_d = self.split(self.df)
+        leaves_local.append(Leaf(c, self.index, split_value, ens_g, self.dep_var))
+        self.index+=1
+        leaves_local.append(Leaf(c, self.index, split_value, ens_d, self.dep_var))
+        while(len(leaves_local)>0 and self.n_epochs>0):
+            current_leaf = leaves_local.popleft()
+            self.leaves.append(current_leaf)
+            if isinstance(current_leaf,Leaf):
+                cl, split_value_l, coef_gini_l, ens_gl, ens_dl = self.split(current_leaf.df)
+                print(f'node : {current_leaf.index} has been split with column {cl} using value {split_value_l} with gini {coef_gini_l}')
+                
+                #adding left leaf
+                self.index+=1
+                leaf_g = Leaf(cl, self.index, split_value_l, ens_gl, self.dep_var)
+                self.leaves.append(leaf_g) 
+                if len(leaf_g.df) > self.n_min_par_leaf : leaves_local.append(leaf_g) 
+
+                #adding right leaf
+                self.index+=1
+                leaf_d = Leaf(cl, self.index, split_value_l, ens_dl, self.dep_var)
+                self.leaves.append(leaf_d)
+                if len(leaf_d.df)> self.n_min_par_leaf : leaves_local.append(leaf_d)
             self.n_epochs-=1
-            order = leaves_local[0].order
-            best_split = leaves_local.pop().split()[0]
-            self.leaves.append(best_split)
-            crits = [len(pd.DataFrame(best_split[3])) < self.n_min_par_leaf, len(pd.DataFrame(best_split[4])) < self.n_min_par_leaf, self.n_epochs==0]
-            print(f'truth values = {crits}')
-            if crits.count(False) == 3:
-                leaves_local.append(Leaf(best_split[3], index=order+1, cats=self.cats, conts=self.conts, dep_var=self.dep_var))
-                print(f'added left leaf of length : {len(best_split[3])} ')
-                leaves_local.append(Leaf(best_split[4], index=order+1, cats=self.cats, conts=self.conts, dep_var=self.dep_var))
-                print(f'added right leaf of length : {len(best_split[4])} ')
 
     def split(self, df_local : pd.DataFrame):
         '''
