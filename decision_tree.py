@@ -13,12 +13,15 @@ class Leaf:
         split_criteria : string
             the criteria used to split this self
     """
-    def __init__(self, column, i:int, split_value, dep_var) -> None:
-        self.column, self.i, self.split_value, self.dep_var = column, i,split_value,dep_var
-        self.pred = 0
-
-    def set_leaf_pred(self, df:pd.DataFrame):
+    def __init__(self, column, index:int, split_value, df, dep_var) -> None:
+        self.column, self.index, self.split_value, self.df, self.dep_var = column, index,split_value,df, dep_var
         self.pred =  df[self.dep_var].astype('float').mean()
+    
+
+class Tree:
+    def __init__(self, df:pd.DataFrame, cats:list, conts:list, dep_var, n_epochs = 5, n_min_par_leaf = 20):
+        self.df, self.cats, self.conts,self.n_epochs, self.n_min_par_leaf, self.dep_var = df, cats, conts, n_epochs, n_min_par_leaf, dep_var
+        self.leaves = {}
 
     def gini_impurity(self, df:pd.DataFrame):
         """
@@ -56,11 +59,6 @@ class Leaf:
         impurity_d = self.gini_impurity(df_right)
         pondered_sum = (len_g/len_global) * impurity_g + (len_d/len_global) * impurity_d
         return self.gini_impurity(df_ens) - pondered_sum
-
-class Tree:
-    def __init__(self, df:pd.DataFrame, cats:list, conts:list, dep_var, n_epochs = 5, n_min_par_leaf = 20):
-        self.df, self.cats, self.conts,self.n_epochs, self.n_min_par_leaf, self.dep_var = df, cats, conts, n_epochs, n_min_par_leaf, dep_var
-        self.leaves = {}
     
     def fit(self):
         '''
@@ -88,12 +86,12 @@ class Tree:
             crits = [len(pd.DataFrame(best_split[3])) < self.n_min_par_leaf, len(pd.DataFrame(best_split[4])) < self.n_min_par_leaf, self.n_epochs==0]
             print(f'truth values = {crits}')
             if crits.count(False) == 3:
-                leaves_local.append(Leaf(best_split[3], i=order+1, cats=self.cats, conts=self.conts, dep_var=self.dep_var))
+                leaves_local.append(Leaf(best_split[3], index=order+1, cats=self.cats, conts=self.conts, dep_var=self.dep_var))
                 print(f'added left leaf of length : {len(best_split[3])} ')
-                leaves_local.append(Leaf(best_split[4], i=order+1, cats=self.cats, conts=self.conts, dep_var=self.dep_var))
+                leaves_local.append(Leaf(best_split[4], index=order+1, cats=self.cats, conts=self.conts, dep_var=self.dep_var))
                 print(f'added right leaf of length : {len(best_split[4])} ')
 
-    def split(self,leaf:Leaf):
+    def split(self, df_local : pd.DataFrame):
         '''
         0. initialiser un dict vide
         1. itérer les colonnes
@@ -108,27 +106,28 @@ class Tree:
             2.b.3 stocker dans le dict : nom de colonne, valeur de la médiane,gain de gini, ens_g, ens_d
          3. Récupérer le max gain de gini sur le dict
         4. retourner l'element max du dict : nom de colonne, valeur ou nom de classe, gain de gini, ens_g, ens_d
+        Je dois retourner colonne, valeur, gain de gini (pour info), ens_g, ens_d, pred
         '''
-    split_list = []
-    for c in leaf.df.columns:
+        split_list = []
+        for c in df_local.columns:
         #On teste si c'est une colonne de catégories ou continue.
         #possibilité d'optim? n'envoyer que les colonne cats, car les autres sont forcément continues? what if si c'est une DateTime?
-        if c in self.cats and c != self.dep_var:
-            classes = self.df_sub[c].cat.categories
-            for cl in classes:
-                critere_splitting = np.where(self.df_sub[c]==cl, True,False)
-                ens_g = self.df_sub[critere_splitting]
-                ens_d = self.df_sub[~critere_splitting]
-                split_list.append([c, cl, self.gini_gain(self.df_sub, ens_g,ens_d), ens_g, ens_d])
-        if c in self.conts :
-            self.df_sub[c]=self.df_sub[c].astype(float)
-            median = self.df_sub[c].median()
-            critere_splitting = self.df_sub[c] < median
-            ens_g = self.df_sub[critere_splitting]
-            ens_d = self.df_sub[~critere_splitting]
-            split_list.append([c, median, self.gini_gain(self.df_sub, ens_g,ens_d), ens_g, ens_d])
-    split_list.sort(key=lambda x : x[2], reverse=True)
-    return split_list            
+            if c in self.cats and c != self.dep_var:
+                classes = df_local[c].cat.categories
+                for cl in classes:
+                    critere_splitting = np.where(df_local[c]==cl, True,False)
+                    ens_g = df_local[critere_splitting]
+                    ens_d = df_local[~critere_splitting]
+                    split_list.append([c, cl, self.gini_gain(df_local, ens_g,ens_d), ens_g, ens_d])
+            if c in self.conts :
+                df_local[c] = df_local[c].astype(float)
+                median = df_local[c].median()
+                critere_splitting = df_local[c] < median
+                ens_g = df_local[critere_splitting]
+                ens_d = df_local[~critere_splitting]
+                split_list.append([c, median, self.gini_gain(df_local, ens_g,ens_d), ens_g, ens_d])
+        split_list.sort(key=lambda x : x[2], reverse=True)
+        return split_list[0]            
 
 
     def predict(self, data):
