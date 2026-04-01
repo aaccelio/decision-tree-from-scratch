@@ -15,9 +15,11 @@ class DecisionTreeClassifier:
         self.nodes = []
     
     def fit(self, df:pd.DataFrame, dep_var, cats, conts) -> None:
+        '''launch the construction of the tree'''
         self.root_node = self._build_tree(df, 0, dep_var, cats, conts)
     
     def _build_tree(self, df:pd.DataFrame, depth: int, dep_var, cats, conts) -> Node:
+        '''build the tree using a BFS method.'''
         nodes_local= deque()
         root_node = self._best_split(df, dep_var=dep_var, cats=cats, conts=conts, depth=depth)
         nodes_local.append(root_node)
@@ -70,6 +72,7 @@ class DecisionTreeClassifier:
         return root_node
 
     def _best_split(self, df_local : pd.DataFrame, dep_var, cats, conts, depth) -> Node:
+        '''Find the best split for a given node, using the gini gain'''
         split_list = []
         for c in df_local.columns:
             if c in cats and c != dep_var:
@@ -99,6 +102,7 @@ class DecisionTreeClassifier:
         return best_split_node
 
     def predict(self, x : pd.Series) -> float:
+        '''recursively goes through the tree to find the terminal node that matches the inputs data'''
         if (len(x)) != len(self.root_node.df.columns):
             raise ValueError('cannot predict on data that do not have the correct shape')
         x = x.to_dict()

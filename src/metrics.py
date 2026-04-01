@@ -1,7 +1,10 @@
+#external imports
 import pandas as pd
 import numpy as np
 
 def _gini_impurity(y) -> float:
+    '''for a given column, given C classes, the gini impurity is the sum over C of probabilities of picking a datapoint of class c multiplied by its opposite.
+    If impurity is 0, then... it's a perfect split!'''
     if len(y)==0 : return 0.0
     y = pd.Series(y)
     nb_classes = y.unique()
@@ -14,6 +17,8 @@ def _gini_impurity(y) -> float:
     return np.array(gini_per_classes).sum()
 
 def gini_gain(y, y_left, y_right) -> float:
+    '''We use this to attribute a splitting score to be then used to pick the best candidate to split the given dataset at at tree level.
+    bigger is better.'''
     len_y, len_y_left, len_y_right = len(y), len(y_left), len(y_right)
 
     if len_y==0:
