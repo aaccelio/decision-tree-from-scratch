@@ -3,17 +3,6 @@ import pandas as pd
 from collections import deque
 
 class Leaf:
-    """
-        Single leaf for a decision tree.
-        Parameters
-        ----------
-        df_sub : pandas Dataframe
-            the set to perfom a split on
-        order : int
-            the depth of self in the recursive tree
-        split_criteria : string
-            the criteria used to split this self
-    """
     def __init__(self, column, index:int, split_value, df, dep_var) -> None:
         self.column, self.index, self.split_value, self.df, self.dep_var = column, index,split_value,df, dep_var
         self.pred =  df[self.dep_var].astype('float').mean()
