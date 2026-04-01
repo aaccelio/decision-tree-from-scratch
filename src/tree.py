@@ -15,12 +15,14 @@ class DecisionTreeClassifier:
         self.nodes = []
     
     def fit(self, df:pd.DataFrame, dep_var, cats, conts) -> None:
-        self._build_tree(df, 0, dep_var, cats, conts)
+        self.root_node = self._build_tree(df, 0, dep_var, cats, conts)
     
-    def _build_tree(self, df:pd.DataFrame, depth: int, dep_var, cats, conts) -> None:
+    def _build_tree(self, df:pd.DataFrame, depth: int, dep_var, cats, conts) -> Node:
         nodes_local= deque()
         root_node = self._best_split(df, dep_var=dep_var, cats=cats, conts=conts, depth=depth)
         nodes_local.append(root_node)
+        self.cats = cats
+        self.conts = conts
 
         while(len(nodes_local)>0):
             current_node = nodes_local.popleft()
@@ -65,7 +67,7 @@ class DecisionTreeClassifier:
                     nodes_local.append(right_node)
             else:
                 current_node.terminal = True
-            
+        return root_node
 
     def _best_split(self, df_local : pd.DataFrame, dep_var, cats, conts, depth) -> Node:
         split_list = []
@@ -84,7 +86,7 @@ class DecisionTreeClassifier:
                 critere_splitting = df_local[c] < median
                 ens_g = df_local[critere_splitting]
                 ens_d = df_local[~critere_splitting]
-                if (len(df_local[dep_var]) > 0):
+                if (len(df_local[dep_var]) > 0): 
                     split_list.append([c, median, gini_gain(df_local[dep_var], ens_g[dep_var],ens_d[dep_var]), ens_g, ens_d])
         split_list.sort(key=lambda x : x[2], reverse=True)
         best_split_node = Node(
@@ -96,6 +98,24 @@ class DecisionTreeClassifier:
             df=df_local)
         return best_split_node
 
-    def predict(self) -> None:
-        pass
-
+    def predict(self, x : pd.Series) -> float:
+        if (len(x)) != len(self.root_node.df.columns):
+            raise ValueError('cannot predict on data that do not have the correct shape')
+        x = x.to_dict()
+        current_node = self.root_node
+        while (not current_node.terminal):
+            #logique de décision entre node gauche et droit
+            if (current_node.split_column in self.cats):
+                if current_node.split_value==x[current_node.split_column] :
+                    next_node = current_node.left
+                else:
+                    next_node = current_node.right                                    
+            elif (current_node.split_column in self.conts):
+                if current_node.split_value > x[current_node.split_column] :
+                    next_node = current_node.left
+                else :
+                    next_node = current_node.right
+            else:
+                raise ValueError(f'error on data : cannot find the column in conts or cats : {current_node.split_column} \n cats : {self.cats} \n conts : {self.conts}')
+            current_node = next_node
+        return current_node.prediction

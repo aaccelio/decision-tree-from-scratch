@@ -8,7 +8,7 @@ class Node:
     depth : int
     split_column : Optional[Any] = None
     split_value : Optional[Any] = None
-    prediction : Optional[int] = None
+    prediction : Optional[float] = None
     gini_gain : Optional[float] = None
     left : Optional[Node] = None
     right : Optional[Node] = None
