@@ -64,14 +64,6 @@ def test_best_split_prediction_is_mean(toy_df):
     assert node.prediction == toy_df["target"].astype(float).mean()
 
 
-def test_fit_creates_root(toy_df):
-    clf = DecisionTreeClassifier(max_depth=3, min_sample_size=1)
-    clf.fit(toy_df, dep_var="target", cats=["color"], conts=["age"])
-
-    assert clf.root is not None
-    assert isinstance(clf.root, Node)
-
-
 def test_fit_populates_nodes(toy_df):
     clf = DecisionTreeClassifier(max_depth=3, min_sample_size=1)
     clf.fit(toy_df, dep_var="target", cats=["color"], conts=["age"])

@@ -9,8 +9,8 @@ from .utils import _apply_splitting_on_df
 
 class DecisionTreeClassifier:
     '''My proposition for a tree classifier. Naive and not totally optimized, but hey, it works!'''
-    def __init__(self, max_depth=20, min_sample_size=3) -> None:
-        self.max_depth, self.min_sample_size = max_depth, min_sample_size
+    def __init__(self, max_depth=20, min_sample_size=3, min_gini_gain=0.10) -> None:
+        self.max_depth, self.min_sample_size, self.min_gini_gain = max_depth, min_sample_size, min_gini_gain
         self.index = 0
         self.nodes = []
     
@@ -33,20 +33,6 @@ class DecisionTreeClassifier:
                 cats=cats,
                 conts=conts)
             
-            left_node = self._best_split(
-                df_left,
-                dep_var=dep_var,
-                cats=cats,
-                conts=conts,
-                depth=current_node.depth+1)
-            
-            right_node = self._best_split(
-                df_right,
-                dep_var=dep_var,
-                cats=cats,
-                conts=conts,
-                depth=current_node.depth+1)
-            
             '''condition ajout des nodes :
             0. noeud pas pur : df[dep_var].unique() != 1
             1. current_node gini > 0
@@ -54,14 +40,27 @@ class DecisionTreeClassifier:
             3. puis si le sample devient trop petit pour être splitté : len(df) > min_sample_size
             4. Et enfin, sur chacun des enfants, les df doivent contenir des valeurs.
             '''
+
             if (current_node.df[dep_var].nunique() != 1 and 
-                current_node.gini_gain > 0 and
+                current_node.gini_gain > self.min_gini_gain and
                 current_node.depth+1<self.max_depth and
                 len(current_node.df) > self.min_sample_size):
                 if (len(df_left) > 0):
+                    left_node = self._best_split(
+                        df_left,
+                        dep_var=dep_var,
+                        cats=cats,
+                        conts=conts,
+                        depth=current_node.depth+1)
                     current_node.left = left_node
                     nodes_local.append(left_node)
                 if (len(df_right) > 0):
+                    right_node = self._best_split(
+                        df_right,
+                        dep_var=dep_var,
+                        cats=cats,
+                        conts=conts,
+                        depth=current_node.depth+1)
                     current_node.right = right_node
                     nodes_local.append(right_node)
             else:
@@ -77,14 +76,16 @@ class DecisionTreeClassifier:
                     critere_splitting = df_local[c]==cl
                     ens_g = df_local[critere_splitting]
                     ens_d = df_local[~critere_splitting]
-                    split_list.append([c, cl, gini_gain(df_local, ens_g,ens_d), ens_g, ens_d])
+                    if (len(df_local[dep_var]) > 0):
+                        split_list.append([c, cl, gini_gain(df_local[dep_var], ens_g[dep_var],ens_d[dep_var]), ens_g, ens_d])
             if c in conts and c != dep_var:
                 df_local[c] = df_local[c].astype(float)
                 median = df_local[c].median()
                 critere_splitting = df_local[c] < median
                 ens_g = df_local[critere_splitting]
                 ens_d = df_local[~critere_splitting]
-                split_list.append([c, median, gini_gain(df_local, ens_g,ens_d), ens_g, ens_d])
+                if (len(df_local[dep_var]) > 0):
+                    split_list.append([c, median, gini_gain(df_local[dep_var], ens_g[dep_var],ens_d[dep_var]), ens_g, ens_d])
         split_list.sort(key=lambda x : x[2], reverse=True)
         best_split_node = Node(
             depth=depth, 

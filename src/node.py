@@ -14,6 +14,6 @@ class Node:
     right : Optional[Node] = None
     df : Optional[DataFrame] = None
     terminal : Optional[bool] = False
-
-    def __str__(self) -> str:
-        return (f"Node at depth : {self.depth} splitting at {self.split_column} with {self.split_value}\ngini gain of {self.gini_gain} with prediction {self.prediction}")
+    
+    def __repr__(self) -> str:
+        return f'node at depth : {self.depth}\n split_column : {self.split_column} \n split_value : {self.split_value} \n prediction : {self.prediction} \n gini gain : {self.gini_gain} \n df_len : {len(self.df)} \n terminal : {self.terminal}'
